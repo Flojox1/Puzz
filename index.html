@@ -567,7 +567,7 @@ function showEnd(){
   box.innerHTML='<p><b style="color:var(--amber);letter-spacing:.14em">BÖLÜM 1 SONU</b><br>Fenerin altındaki kapağın ardında ne var? Selim hâlâ hayatta mı? Hikaye devam edecek.</p>';
   const row=el('div','acts');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:8px';
   const j=el('button','btn','Defteri aç');j.addEventListener('click',openJournal);
-  const r=el('button','btn main','Baştan oyna');r.addEventListener('click',()=>{if(confirm('İlerleme silinip oyun baştan başlayacak. Emin misin?'))restart();});
+  const r=el('button','btn main','Baştan oyna');r.addEventListener('click',()=>ask('İlerleme silinip oyun baştan başlayacak.',restart));
   row.append(j,r);box.append(row);wrap.append(box);stage.append(wrap);sfx('win');
 }
 
@@ -581,7 +581,7 @@ function showTitle(){
   const hasSave=saved&&saved.i>0;
   if(hasSave){
     const c=el('button','btn main big','Devam et');c.addEventListener('click',()=>{sfx('ok');G=saved;render();});
-    const n=el('button','btn big','Yeni oyun');n.addEventListener('click',()=>{if(confirm('Kayıtlı ilerleme silinecek. Emin misin?'))restart();});
+    const n=el('button','btn big','Yeni oyun');n.addEventListener('click',()=>ask('Kayıtlı ilerleme silinecek.',restart));
     row.append(c,n);
   }else{
     const s=el('button','btn main big','Başla');s.addEventListener('click',()=>{sfx('ok');restart();});row.append(s);
@@ -597,6 +597,11 @@ function restart(){G={i:0,journal:[],chap:''};save();closeModal();render();}
 function openModal(html){modal.innerHTML='<div class="card">'+html+'</div>';modal.classList.add('show');}
 function closeModal(){modal.classList.remove('show');modal.innerHTML='';}
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+function ask(msg,yes){
+  openModal('<h3>Emin misin?</h3><div class="it">'+msg+'</div><div class="acts"><button class="btn" id="no">Vazgeç</button><button class="btn main" id="yes">Evet</button></div>');
+  $('#no').addEventListener('click',closeModal);
+  $('#yes').addEventListener('click',()=>{closeModal();yes();});
+}
 function openJournal(){
   sfx('tap');
   let h='<h3>Defter</h3>';
@@ -610,7 +615,7 @@ function openMenu(){
   openModal('<h3>Menü</h3><div class="acts" style="justify-content:flex-start"><button class="btn" id="m1">Ana ekran</button><button class="btn" id="m2">Baştan başla</button><button class="btn main" id="cl">Kapat</button></div>');
   $('#cl').addEventListener('click',closeModal);
   $('#m1').addEventListener('click',()=>{closeModal();showTitle();});
-  $('#m2').addEventListener('click',()=>{if(confirm('İlerleme silinip oyun baştan başlayacak. Emin misin?'))restart();});
+  $('#m2').addEventListener('click',()=>ask('İlerleme silinip oyun baştan başlayacak.',restart));
 }
 $('#bJ').addEventListener('click',openJournal);
 $('#bM').addEventListener('click',openMenu);
