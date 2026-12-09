@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>Puzz: Sönük Fener</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#121c30; --panel2:#1a2742; --ink:#ece6d4; --muted:#93a4bd;
+  --amber:#f2b34c; --teal:#4fb3a9; --bad:#e0605a; --line:#2b3a59;
+  --serif:Georgia,'Times New Roman',serif; --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#top{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+  background:rgba(8,13,24,.92);border-bottom:1px solid var(--line);font-size:13px;letter-spacing:.04em;z-index:5}
+#chap{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chap b{color:var(--amber);letter-spacing:.14em;margin-right:8px}
+.tb{display:flex;gap:6px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px}
+.btn:active{transform:scale(.96)}
+.btn.main{background:var(--amber);color:#1b1305;border-color:var(--amber);font-weight:700}
+.btn.big{padding:12px 26px;font-size:16px;border-radius:10px}
+#stage{flex:1;position:relative;min-height:0;overflow:hidden}
+
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);align-items:center;justify-content:center;
+  flex-direction:column;gap:14px;text-align:center;padding:24px;font-size:18px;color:var(--ink)}
+#rotate .ph{width:54px;height:92px;border:3px solid var(--amber);border-radius:10px;animation:rot 2.4s ease-in-out infinite}
+@keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#rotate{display:flex}}
+
+/* scene */
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.beam{opacity:0;animation:beam 5s ease-in-out infinite}
+.beam.r{animation-delay:2.5s}
+@keyframes beam{0%,100%{opacity:0}50%{opacity:.55}}
+.story,.title{position:absolute;inset:0}
+.dialog{position:absolute;left:5%;right:5%;bottom:14px;background:rgba(10,16,30,.88);border:1px solid var(--line);
+  border-radius:12px;padding:14px 18px 12px;backdrop-filter:blur(4px);min-height:84px}
+.dialog p{margin:0;font-family:var(--serif);font-size:clamp(15px,3.3vh,19px);line-height:1.5;min-height:3em}
+.dialog .next{display:block;text-align:right;color:var(--amber);font-size:13px;margin-top:4px;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.35}}
+.title{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.title h1{margin:0;font-family:var(--serif);font-size:clamp(48px,16vh,92px);letter-spacing:.3em;padding-left:.3em;color:var(--ink);
+  text-shadow:0 0 28px rgba(242,179,76,.45)}
+.title .sub{color:var(--amber);letter-spacing:.3em;font-size:13px;text-transform:uppercase}
+.title .row{display:flex;gap:10px;margin-top:10px;position:relative}
+.title .small{position:relative;color:var(--muted);font-size:12px;max-width:420px}
+
+/* puzzle layout */
+.pz{position:absolute;inset:0;display:grid;grid-template-columns:minmax(170px,32%) 1fr;gap:12px;padding:8px 12px;
+  background:radial-gradient(ellipse at 70% 40%,#16233f 0,#0b1220 70%)}
+.side{display:flex;flex-direction:column;gap:7px;min-height:0;overflow-y:auto}
+.side h2{margin:0;font-family:var(--serif);font-size:clamp(18px,4.6vh,24px);color:var(--amber)}
+.side p{margin:0;font-size:clamp(12.5px,3.1vh,15px);line-height:1.4;color:var(--ink)}
+.hints{display:flex;flex-direction:column;gap:5px}
+.hint{font-size:12.5px;line-height:1.35;color:var(--teal);border-left:2px solid var(--teal);padding-left:8px}
+.result{display:none;background:var(--panel);border:1px solid var(--amber);border-radius:10px;padding:10px 12px;
+  font-family:var(--serif);font-style:italic;font-size:14px;line-height:1.5}
+.result.show{display:block;animation:pop .4s ease}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+.bwrap{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.board{position:relative}
+.shake{animation:shake .35s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+/* slide puzzle */
+.slide{width:min(calc(100dvh - 72px),58vw);aspect-ratio:1;background:#000;border:3px solid #3b2d1c;border-radius:6px;
+  box-shadow:0 8px 28px rgba(0,0,0,.6)}
+.tile{position:absolute;width:33.3334%;height:33.3334%;background-size:300% 300%;border:1px solid rgba(0,0,0,.55);
+  padding:0;transition:left .16s ease,top .16s ease;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.tile.fade{animation:pop .6s ease}
+.slide.done{border-color:var(--amber);box-shadow:0 0 30px rgba(242,179,76,.5)}
+.slide.done .tile{border-color:transparent}
+
+/* lock */
+.lock{display:flex;flex-direction:column;align-items:center;gap:12px;background:linear-gradient(#27303f,#171d29);
+  border:3px solid #596579;border-radius:16px;padding:14px 22px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+.wheels{display:flex;gap:10px}
+.wh{display:flex;flex-direction:column;align-items:center;gap:4px}
+.wh button.ar{width:50px;height:34px;border-radius:8px;background:#2f3a4f;border:1px solid #4a5974;font-size:16px}
+.wh .d{width:50px;height:clamp(44px,12vh,62px);display:flex;align-items:center;justify-content:center;
+  font-family:'Courier New',monospace;font-size:clamp(28px,8vh,40px);font-weight:700;background:#0a0e16;
+  border:2px solid #444f66;border-radius:8px;color:var(--amber)}
+.lock .msg{min-height:18px;font-size:13px;color:var(--muted)}
+.lock.ok{border-color:var(--amber)}
+.lock.ok .d{color:#9cf0b0;border-color:#4a8a5c}
+
+/* pipes */
+.pipewrap{position:relative;margin:0 30px}
+.pipes{width:min(calc((100dvh - 78px)*1.5),calc(62vw - 60px));aspect-ratio:3/2;display:grid;
+  grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(4,1fr);background:#0a101d;border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.cell{border:1px solid rgba(255,255,255,.05);background:transparent;padding:0;display:block;min-width:0;min-height:0}
+.cell i{display:block;width:100%;height:100%;transition:transform .18s ease}
+.cell svg{width:100%;height:100%;display:block}
+.cell svg line{stroke:#52688a;stroke-width:16;stroke-linecap:round}
+.cell svg circle{fill:#52688a}
+.cell.on svg line{stroke:var(--amber)}
+.cell.on svg circle{fill:var(--amber)}
+.cell.on{background:rgba(242,179,76,.08)}
+.node{position:absolute;width:24px;height:24px;border-radius:50%;transform:translateY(-50%);display:flex;align-items:center;
+  justify-content:center;font-size:13px;background:var(--panel2);border:2px solid var(--amber)}
+.node.src{left:-28px;color:var(--amber)}
+.node.lamp{right:-28px;color:#6d7f9c;border-color:#6d7f9c}
+.node.lamp.lit{color:#1b1305;background:var(--amber);border-color:var(--amber);box-shadow:0 0 22px 6px rgba(242,179,76,.8)}
+
+/* cipher */
+.cipher{display:flex;flex-direction:column;gap:8px;width:min(100%,560px);align-items:stretch}
+.paper{background:#d9ccaa;color:#2a2013;border-radius:6px;padding:10px 14px;font-family:'Courier New',monospace;font-weight:700;
+  font-size:clamp(13px,3.6vh,18px);letter-spacing:.12em;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.5);word-break:break-word}
+.paper.dec{background:#10182a;color:var(--teal);border:1px solid var(--line);min-height:3em}
+.paper.dec.ok{color:var(--amber);border-color:var(--amber)}
+.dial{display:flex;align-items:center;justify-content:center;gap:12px}
+.dial .v{min-width:92px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+.dial .v b{font-size:22px;color:var(--amber);margin-left:6px}
+.map{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;font-family:'Courier New',monospace;font-size:clamp(9px,2.5vh,12px);text-align:center}
+.map span{background:var(--panel);padding:1px 0}
+.map span.t{color:var(--teal)}
+
+/* end */
+.end .dialog p{font-size:clamp(14px,3vh,18px)}
+
+/* modal */
+#modal{position:fixed;inset:0;z-index:20;background:rgba(5,8,15,.82);display:none;align-items:center;justify-content:center;padding:12px}
+#modal.show{display:flex}
+.card{width:min(560px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;padding:14px 16px}
+.card h3{margin:0 0 8px;font-family:var(--serif);color:var(--amber)}
+.card .it{border-top:1px solid var(--line);padding:8px 0;font-family:var(--serif);font-size:14.5px;line-height:1.5}
+.card .it b{display:block;font-family:var(--sans);font-size:12px;color:var(--teal);letter-spacing:.06em;margin-bottom:2px}
+.card .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="chap"><b>PUZZ</b><span id="chapt"></span></div>
+    <div class="tb">
+      <button class="btn" id="bJ">Defter</button>
+      <button class="btn" id="bS">Ses: açık</button>
+      <button class="btn" id="bM">Menü</button>
+    </div>
+  </div>
+  <div id="stage"></div>
+</div>
+<div id="modal"></div>
+<div id="rotate"><div class="ph"></div><div>Telefonu <b>yatay</b> çevir</div></div>
+
+<script>
+'use strict';
+//<logic>
+const N=1,E=2,S=4,W=8;
+const rotMask=(m,k)=>{k=((k%4)+4)%4;for(let i=0;i<k;i++)m=((m<<1)|(m>>3))&15;return m;};
+
+function genPipes(cols,rows,rnd){
+  const sr=Math.floor(rnd()*rows), tr=Math.floor(rnd()*rows);
+  const path=[]; let r=sr;
+  for(let c=0;c<cols;c++){
+    const t=(c===cols-1)?tr:(rnd()<0.55?Math.floor(rnd()*rows):r);
+    const st=t>=r?1:-1;
+    for(let y=r;;y+=st){path.push([y,c]);if(y===t)break;}
+    r=t;
+  }
+  const base=Array.from({length:rows},()=>Array(cols).fill(0));
+  const mv=(a,b)=>b[1]>a[1]?E:(b[0]>a[0]?S:N);
+  const opp=d=>d===N?S:d===S?N:d===E?W:E;
+  path.forEach((p,i)=>{
+    const ent=i===0?W:opp(mv(path[i-1],p));
+    const ex=i===path.length-1?E:mv(p,path[i+1]);
+    base[p[0]][p[1]]=ent|ex;
+  });
+  const onPath=new Set(path.map(p=>p[0]+','+p[1]));
+  const Ls=[3,6,12,9];
+  for(let y=0;y<rows;y++)for(let c=0;c<cols;c++){
+    if(onPath.has(y+','+c))continue;
+    base[y][c]=rnd()<0.7?Ls[Math.floor(rnd()*4)]:(rnd()<0.5?5:10);
+  }
+  const rot=Array.from({length:rows},()=>Array.from({length:cols},()=>Math.floor(rnd()*4)));
+  const g={cols,rows,sr,tr,base,rot};
+  let guard=0;
+  while(pipeCheck(g).win&&guard++<50){rot[Math.floor(rnd()*rows)][Math.floor(rnd()*cols)]+=1;}
+  return g;
+}
+function pipeCheck(g){
+  const {cols,rows,sr,tr,base,rot}=g;
+  const eff=(y,c)=>rotMask(base[y][c],rot[y][c]);
+  const reach=new Set();
+  if(!(eff(sr,0)&W))return {win:false,reach};
+  const q=[[sr,0]];reach.add(sr+','+0);
+  while(q.length){
+    const [y,c]=q.shift();const m=eff(y,c);
+    const nb=[[N,-1,0,S],[E,0,1,W],[S,1,0,N],[W,0,-1,E]];
+    for(const [bit,dy,dc,need] of nb){
+      if(!(m&bit))continue;
+      const ny=y+dy,nc=c+dc;
+      if(ny<0||nc<0||ny>=rows||nc>=cols)continue;
+      const k=ny+','+nc;if(reach.has(k))continue;
+      if(eff(ny,nc)&need){reach.add(k);q.push([ny,nc]);}
+    }
+  }
+  const win=reach.has(tr+','+(cols-1))&&!!(eff(tr,cols-1)&E);
+  return {win,reach};
+}
+function slideNeigh(p){
+  const r=Math.floor(p/3),c=p%3,o=[];
+  if(r>0)o.push(p-3);if(r<2)o.push(p+3);if(c>0)o.push(p-1);if(c<2)o.push(p+1);
+  return o;
+}
+function slideShuffle(rnd){
+  const cells=[0,1,2,3,4,5,6,7,8];let e=8,last=-1;
+  const solved=()=>cells.every((v,i)=>v===i);
+  for(let k=0;k<100||solved();k++){
+    const nb=slideNeigh(e).filter(x=>x!==last);
+    const m=nb[Math.floor(rnd()*nb.length)];
+    cells[e]=cells[m];cells[m]=8;last=e;e=m;
+  }
+  return cells;
+}
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function caesar(text,shift){
+  return text.replace(/[A-Z]/g,ch=>A[(A.indexOf(ch)+shift+260)%26]);
+}
+//</logic>
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+const stage=$('#stage'), modal=$('#modal');
+let cleanup=null;
+let muted=false, actx=null;
+function sfx(k){
+  if(muted)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const seq={tap:[[520,.05]],bad:[[150,.2]],ok:[[660,.08],[880,.14]],win:[[523,.12],[659,.12],[784,.12],[1047,.34]]}[k];
+    let at=actx.currentTime;
+    seq.forEach(([f,d])=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.11,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+d);
+      o.connect(g);g.connect(actx.destination);o.start(at);o.stop(at+d+.03);at+=d*.9;
+    });
+  }catch(e){}
+}
+
+/* ---------- state ---------- */
+const KEY='puzz-sonuk-fener-v1';
+let G={i:0,journal:[],chap:''};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(G));}catch(e){}};
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v.i==='number'&&Array.isArray(v.journal))return v;}catch(e){}return null;};
+function addClue(c){
+  if(!c||G.journal.some(j=>j.title===c.title))return;
+  G.journal.push(c);save();
+}
+function setChap(t){G.chap=t||G.chap;$('#chapt').textContent=G.chap?G.chap:'';}
+
+/* ---------- scene art ---------- */
+function scene(o){
+  o=o||{};
+  let stars='';let s=7;
+  for(let i=0;i<46;i++){s=(s*9301+49297)%233280;const x=s/233280*800;s=(s*9301+49297)%233280;const y=s/233280*230;s=(s*9301+49297)%233280;
+    stars+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(0.6+s/233280*1.1).toFixed(1)}" fill="#cfd8ee" opacity="${(0.25+s/233280*.6).toFixed(2)}"/>`;}
+  const lit=!!o.lit;
+  const inner=o.inside
+    ? `<rect width="800" height="400" fill="#0d1424"/>
+       <g opacity=".9"><rect x="70" y="40" width="660" height="320" rx="6" fill="#111b30" stroke="#24344f" stroke-width="3"/>
+       <circle cx="400" cy="200" r="120" fill="#0a1020" stroke="#24344f" stroke-width="4"/>
+       ${lit?'<circle cx="400" cy="200" r="150" fill="url(#glow)"/>':''}
+       <path d="M300 200h200M400 100v200" stroke="#24344f" stroke-width="3"/></g>`
+    : `<rect width="800" height="400" fill="url(#sk)"/>${stars}
+       <circle cx="130" cy="70" r="26" fill="#e9eaf2" opacity=".85"/><circle cx="142" cy="64" r="26" fill="#0a1224"/>
+       <rect y="262" width="800" height="138" fill="url(#sea)"/>
+       <g stroke="#2d4a78" stroke-width="2" opacity=".55" fill="none"><path d="M0 285q40-8 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0"/><path d="M0 312q50-9 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0"/><path d="M0 345q60-10 120 0t120 0 120 0 120 0 120 0 120 0 120 0"/></g>
+       <path d="M0 400V335q120-30 250-12t270-14q150 8 280-14V400z" fill="#05080f"/>
+       <g>
+        ${lit?`<polygon class="beam" points="560,96 -40,10 -40,150" fill="url(#bm)"/><polygon class="beam r" points="560,96 840,40 840,170" fill="url(#bm2)"/>`:''}
+        <path d="M530 330L545 140h30l15 190z" fill="#1c2640"/>
+        <path d="M537 262h46l-3 26h-40zM543 190h34l-2 24h-30z" fill="#4a1c22" opacity=".8"/>
+        <rect x="532" y="128" width="56" height="12" fill="#10182b"/>
+        <rect x="548" y="98" width="24" height="30" fill="${lit?'#ffd987':'#0f1627'}" stroke="#10182b" stroke-width="3"/>
+        ${lit?'<circle cx="560" cy="113" r="60" fill="url(#glow)"/>':''}
+        <path d="M544 98l16-26 16 26z" fill="#10182b"/>
+       </g>`;
+  return `<svg class="scene" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04070f"/><stop offset="1" stop-color="#15294b"/></linearGradient>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10213d"/><stop offset="1" stop-color="#070d19"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="bm" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".8"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient>
+      <linearGradient id="bm2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".8"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient>
+    </defs>${inner}</svg>`;
+}
+
+/* ---------- procedural old photo ---------- */
+function drawPhoto(W){
+  const c=document.createElement('canvas');c.width=c.height=W;
+  const g=c.getContext('2d');g.scale(W/540,W/540);
+  let sky=g.createLinearGradient(0,0,0,330);sky.addColorStop(0,'#6b5844');sky.addColorStop(1,'#d8c196');
+  g.fillStyle=sky;g.fillRect(0,0,540,540);
+  let sea=g.createLinearGradient(0,330,0,540);sea.addColorStop(0,'#85735c');sea.addColorStop(1,'#3b3026');
+  g.fillStyle=sea;g.fillRect(0,330,540,210);
+  g.strokeStyle='rgba(240,222,184,.28)';g.lineWidth=2;
+  for(let i=0;i<9;i++){g.beginPath();for(let x=0;x<=540;x+=18){const y=345+i*15+Math.sin(x*.045+i)*3;x?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}
+  g.fillStyle='#e8dcc0';[[70,120,34],[140,92,22],[430,110,30],[480,150,20]].forEach(([x,y,r])=>{g.globalAlpha=.55;g.beginPath();g.ellipse(x,y,r*1.8,r*.55,0,0,7);g.fill();});g.globalAlpha=1;
+  g.fillStyle='#2b2219';g.beginPath();g.moveTo(0,540);g.lineTo(0,440);g.quadraticCurveTo(140,408,270,432);g.quadraticCurveTo(400,452,540,416);g.lineTo(540,540);g.closePath();g.fill();
+  const tx=270,top=84,bot=436;
+  g.beginPath();g.moveTo(tx-36,bot);g.lineTo(tx-20,top+42);g.lineTo(tx+20,top+42);g.lineTo(tx+36,bot);g.closePath();
+  let tw=g.createLinearGradient(tx-36,0,tx+36,0);tw.addColorStop(0,'#f0e4c6');tw.addColorStop(1,'#a99874');g.fillStyle=tw;g.fill();
+  g.save();g.clip();g.fillStyle='rgba(125,42,32,.78)';for(let i=0;i<3;i++)g.fillRect(tx-42,158+i*88,84,38);g.restore();
+  g.fillStyle='#3b2f24';g.fillRect(tx-30,top+32,60,11);
+  g.fillStyle='#f6dc94';g.fillRect(tx-15,top+8,30,25);
+  g.fillStyle='#3b2f24';g.beginPath();g.moveTo(tx-22,top+8);g.lineTo(tx,top-20);g.lineTo(tx+22,top+8);g.closePath();g.fill();
+  const fig=(x,h,w)=>{const base=496;g.fillStyle='#1b150f';g.beginPath();g.arc(x,base-h,10,0,7);g.fill();
+    g.beginPath();g.moveTo(x-w/2,base);g.lineTo(x-w/2+2,base-h+12);g.quadraticCurveTo(x,base-h+6,x+w/2-2,base-h+12);g.lineTo(x+w/2,base);g.closePath();g.fill();};
+  fig(150,92,30);fig(218,108,34);fig(322,100,32);fig(392,84,28);
+  g.strokeStyle='#d8c196';g.lineWidth=3;g.beginPath();[[-9,-9,9,9],[9,-9,-9,9],[-10,0,10,0]].forEach(([a,b,c2,d])=>{g.moveTo(392+a,496-84+b);g.lineTo(392+c2,496-84+d);});g.stroke();
+  for(let i=0;i<2600;i++){g.fillStyle='rgba(255,240,205,'+(Math.random()*.1).toFixed(3)+')';g.fillRect(Math.random()*540,Math.random()*540,2,2);}
+  g.strokeStyle='rgba(255,245,220,.12)';g.lineWidth=1;for(let i=0;i<6;i++){g.beginPath();const x=Math.random()*540;g.moveTo(x,0);g.lineTo(x+Math.random()*40-20,540);g.stroke();}
+  let v=g.createRadialGradient(270,270,170,270,270,400);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(20,10,0,.62)');
+  g.fillStyle=v;g.fillRect(0,0,540,540);
+  return c.toDataURL('image/jpeg',.88);
+}
+
+/* ---------- puzzles ---------- */
+function buildSlide(board,done){
+  const url=drawPhoto(600);
+  const cells=slideShuffle(Math.random);
+  board.classList.add('slide');
+  const tiles={};
+  const pos=t=>({l:(cells.indexOf(t)%3)*100/3,t:Math.floor(cells.indexOf(t)/3)*100/3});
+  const place=t=>{const p=pos(t);tiles[t].style.left=p.l+'%';tiles[t].style.top=p.t+'%';};
+  for(let t=0;t<8;t++){
+    const b=el('button','tile');
+    b.style.backgroundImage=`url(${url})`;
+    b.style.backgroundPosition=`${(t%3)*50}% ${Math.floor(t/3)*50}%`;
+    b.setAttribute('aria-label','Parça '+(t+1));
+    tiles[t]=b;board.append(b);place(t);
+    b.addEventListener('click',()=>{
+      if(board.classList.contains('done'))return;
+      const p=cells.indexOf(t),e=cells.indexOf(8);
+      if(Math.abs(Math.floor(p/3)-Math.floor(e/3))+Math.abs(p%3-e%3)!==1){sfx('bad');return;}
+      cells[e]=t;cells[p]=8;place(t);sfx('tap');
+      if(cells.every((v,i)=>v===i)){
+        const last=el('div','tile fade');last.style.left='66.6667%';last.style.top='66.6667%';
+        last.style.backgroundImage=`url(${url})`;last.style.backgroundPosition='100% 100%';board.append(last);
+        board.classList.add('done');done();
+      }
+    });
+  }
+  return ()=>{};
+}
+
+function buildLock(board,done){
+  const CODE='4317';let d=[0,0,0,0],busy=false;
+  const lock=el('div','lock');const wheels=el('div','wheels');const msg=el('div','msg','Dört haneli kodu çevir.');
+  const disp=[];
+  d.forEach((_,i)=>{
+    const w=el('div','wh');const up=el('button','ar','▲');const dn=el('button','ar','▼');const v=el('div','d','0');
+    up.addEventListener('click',()=>{if(busy)return;d[i]=(d[i]+1)%10;v.textContent=d[i];sfx('tap');});
+    dn.addEventListener('click',()=>{if(busy)return;d[i]=(d[i]+9)%10;v.textContent=d[i];sfx('tap');});
+    w.append(up,v,dn);wheels.append(w);disp.push(v);
+  });
+  const open=el('button','btn main big','Kilidi aç');
+  open.addEventListener('click',()=>{
+    if(busy)return;
+    if(d.join('')===CODE){busy=true;lock.classList.add('ok');msg.textContent='Mandal çözüldü. Kapı gıcırdayarak aralanıyor...';done();}
+    else{sfx('bad');lock.classList.remove('shake');void lock.offsetWidth;lock.classList.add('shake');msg.textContent='Mandal yerinden oynamıyor. Bir şey yanlış.';}
+  });
+  lock.append(wheels,msg,open);board.append(lock);
+  return ()=>{};
+}
+
+function buildPipes(board,done){
+  const g=genPipes(6,4,Math.random);
+  let finished=false;
+  const wrap=el('div','pipewrap');const grid=el('div','pipes');
+  const src=el('div','node src','⚡');src.style.top=((g.sr+.5)/g.rows*100)+'%';
+  const lamp=el('div','node lamp','✦');lamp.style.top=((g.tr+.5)/g.rows*100)+'%';
+  const segs={[N]:[50,50,50,0],[E]:[50,50,100,50],[S]:[50,50,50,100],[W]:[50,50,0,50]};
+  const btns=[];
+  for(let y=0;y<g.rows;y++){btns[y]=[];for(let c=0;c<g.cols;c++){
+    const m=g.base[y][c];
+    let svg='<svg viewBox="0 0 100 100">';
+    [N,E,S,W].forEach(b=>{if(m&b){const s=segs[b];svg+=`<line x1="${s[0]}" y1="${s[1]}" x2="${s[2]}" y2="${s[3]}"/>`;}});
+    svg+='<circle cx="50" cy="50" r="13"/></svg>';
+    const b=el('button','cell');const i=el('i','',svg);b.append(i);
+    i.style.transform=`rotate(${g.rot[y][c]*90}deg)`;
+    b.addEventListener('click',()=>{
+      if(finished)return;
+      g.rot[y][c]+=1;i.style.transform=`rotate(${g.rot[y][c]*90}deg)`;sfx('tap');refresh();
+    });
+    grid.append(b);btns[y][c]=b;
+  }}
+  function refresh(){
+    const r=pipeCheck(g);
+    for(let y=0;y<g.rows;y++)for(let c=0;c<g.cols;c++)btns[y][c].classList.toggle('on',r.reach.has(y+','+c));
+    if(r.win&&!finished){finished=true;lamp.classList.add('lit');done();}
+  }
+  wrap.append(grid,src,lamp);board.append(wrap);refresh();
+  return ()=>{};
+}
+
+const PLAIN='KEMAL YALAN SOYLEDI BEN HIC AYRILMADIM FENERIN ALTINDA BEKLIYORUM';
+const SHIFT=4;
+function buildCipher(board,done){
+  const cipher=caesar(PLAIN,SHIFT);let shift=0,finished=false;
+  const box=el('div','cipher');
+  const paper=el('div','paper',cipher);
+  const dec=el('div','paper dec');
+  const dial=el('div','dial');
+  const mi=el('button','btn','◀'),pl=el('button','btn','▶'),val=el('div','v','Geri al: <b>0</b>');
+  dial.append(mi,val,pl);
+  const map=el('div','map');
+  box.append(paper,dial,dec,map);board.append(box);
+  function refresh(){
+    val.innerHTML='Geri al: <b>'+shift+'</b>';
+    dec.textContent=caesar(cipher,-shift);
+    let top='',bot='';
+    map.innerHTML='';
+    for(let i=0;i<26;i++){
+      const s=el('span','',A[i]+'<br><span class="t">'+A[(i-shift+260)%26]+'</span>');map.append(s);
+    }
+    if(dec.textContent===PLAIN&&!finished){finished=true;dec.classList.add('ok');done();}
+  }
+  const step=d=>()=>{if(finished)return;shift=(shift+d+26)%26;sfx('tap');refresh();};
+  mi.addEventListener('click',step(-1));pl.addEventListener('click',step(1));
+  refresh();
+  return ()=>{};
+}
+
+const PUZ={
+  photo:{
+    title:'Yırtık fotoğraf',
+    info:'Bir parçaya dokun: boşluğa komşuysa kayar. Fotoğrafı yeniden birleştir.',
+    hints:['Önce fenerin gövdesini ve kızıl şeritleri yerine oturt.','Dört kişiyi sırayla dizmeye çalış; en alt satır kolay.','Köşe parçalarını önce yerleştir, ortayı sona bırak.'],
+    build:buildSlide,
+    result:'Fotoğrafın arkasında el yazısı: “Dördümüz gelmiştik. Üç fırtınada ışık hiç sönmedi. Yalnızca biri geri döndü. Yedinci gece her şey değişti.” Dört kişiden birinin yüzü kazınmış.',
+    clue:{title:'Fotoğrafın arkası',text:'“Dördümüz gelmiştik. Üç fırtınada ışık hiç sönmedi. Yalnızca biri geri döndü. Yedinci gece her şey değişti.” Fotoğraftaki dört kişiden birinin yüzü kazınmış.'}
+  },
+  lock:{
+    title:'Demir kapı',
+    info:'Kulenin kapısında dört haneli bir kombinasyon kilidi var. Kodu bulmak için Defter\'e bak.',
+    hints:['Fotoğrafın arkasındaki yazıyı Defter\'de yeniden oku.','Her cümlede bir rakam saklı. Cümleleri yazıldığı sırayla al.','Dört, üç, bir, yedi... Sıra değişmedi.'],
+    build:buildLock,
+    result:'Kapı açıldı. Yukarıdan, merdivenlerin ucundan soğuk bir hava iniyor.',
+    clue:null
+  },
+  pipes:{
+    title:'Karanlık devre',
+    info:'Parçalara dokunarak çevir. Soldaki enerji kaynağından sağdaki lambaya kesintisiz bir hat kur. Bağlı hat sarı yanar.',
+    hints:['Önce kaynağa bağlı parçadan başla; sarı yanan hat seni yönlendirir.','Düz borular karşılıklı uçları, köşeli borular komşu uçları bağlar.','Lambanın bulunduğu satırdan geriye doğru çalış.'],
+    build:buildPipes,
+    result:'Lamba bir inleme ile uyanıyor. Işık dönerken duvarda parlak boyayla yazılmış bir mektup beliriyor, ama harfler anlamsız.',
+    clue:{title:'Lamba odası',text:'Fener otuz yıl sonra ilk kez yandı. Duvarda boyayla yazılmış şifreli bir mektup var.'}
+  },
+  cipher:{
+    title:'Işığın mektubu',
+    info:'Mektuptaki her harf alfabede kaydırılmış. Kadranı çevirerek harfleri geri al ve mesajı oku.',
+    hints:['Mektubu yazan kişi hep aynı sayıda adım kaydırırdı. Fotoğraftaki kaç kişi vardı?','Dört kişi vardı. Kadranı dörde getir.','Kadran 4 olunca alt satırdaki harfler Türkçe bir cümle oluşturur.'],
+    build:buildCipher,
+    result:'“KEMAL YALAN SOYLEDI. BEN HIC AYRILMADIM. FENERIN ALTINDA BEKLIYORUM.”',
+    clue:{title:'Çözülen mektup',text:'“Kemal yalan söyledi. Ben hiç ayrılmadım. Fenerin altında bekliyorum.” (Selim harfleri sadeleştirerek yazardı.)'}
+  }
+};
+
+/* ---------- story ---------- */
+const STEPS=[
+  {t:'story',chap:'Bölüm 1 · Sönük Fener',bg:{},lines:[
+    'Kızıladası. Kasım, sabaha karşı. Tekne seni iskelede bırakıp geri bakmadan uzaklaştı.',
+    'Otuz yıl önce, büyük fırtına gecesi, fener bekçisi Selim Kandemir ortadan kayboldu. Fener o geceden beri karanlıktı.',
+    'Dün gece ışık yeniden yandı. Kıyıdaki balıkçılar yemin ediyor: adada kimse yoktu.',
+    'Cebinde tek bir not var: “Gel. Kardeşim hâlâ burada.” İmza yok.',
+    'Bekçi kulübesinin kapısı aralık. İçeride, masanın üstünde yırtılmış bir fotoğraf duruyor.'
+  ],clue:{title:'Gizemli not',text:'“Gel. Kardeşim hâlâ burada.” İmzasız. Bekçi Selim Kandemir otuz yıl önce fırtınada kayboldu.'}},
+  {t:'puzzle',id:'photo',chap:'Bölüm 1 · Yırtık Fotoğraf'},
+  {t:'story',bg:{},lines:[
+    'Fotoğraf tamamlandı: fenerin önünde dört kişi. Biri geri dönmüş, üçü dönmemiş gibi duruyorlar.',
+    'Arkasındaki notlar bir şeye işaret ediyor. Kulübenin ardında, fener kulesinin demir kapısı kilitli.'
+  ]},
+  {t:'puzzle',id:'lock',chap:'Bölüm 1 · Demir Kapı'},
+  {t:'story',bg:{inside:1},lines:[
+    'Yüz yirmi basamak. Her biri otuz yıllık toz ve tuz kokuyor.',
+    'Tepedeki lamba odasında dev mercek duruyor, ama devreler yanmış. Kablolar kopuk, bağlantılar birbirine karışmış.'
+  ]},
+  {t:'puzzle',id:'pipes',chap:'Bölüm 1 · Karanlık Devre'},
+  {t:'story',bg:{lit:1},lines:[
+    'Işık adayı ve denizi süpürüyor. Kıyıdan bakan biri, fenerin otuz yıl sonra ikinci kez yandığını görecek.',
+    'Duvarda, ışığın değdiği yerde, parlak boyayla yazılmış bir mektup. Harfler anlamsız dizilmiş.'
+  ]},
+  {t:'puzzle',id:'cipher',chap:'Bölüm 1 · Işığın Mektubu'},
+  {t:'story',bg:{lit:1},lines:[
+    'Kemal. Fotoğrafta geri dönen tek kişi. Otuz yıldır herkese Selim\'in denize düştüğünü anlatan adam.',
+    'Kulenin tabanında, eski bir demir kapak görüyorsun. Altından boğuk bir ses geliyor.',
+    'Biri, fenerin ışığına mors ile karşılık veriyor.'
+  ]},
+  {t:'end'}
+];
+
+/* ---------- engine ---------- */
+function clear(){if(cleanup){try{cleanup();}catch(e){}cleanup=null;}stage.innerHTML='';}
+function advance(){G.i++;save();render();}
+
+function render(){
+  clear();
+  const step=STEPS[G.i];
+  if(!step){G.i=STEPS.length-1;return render();}
+  if(step.chap)setChap(step.chap);else setChap();
+  if(step.t==='story')showStory(step);
+  else if(step.t==='puzzle')showPuzzle(step);
+  else showEnd();
+}
+
+function showStory(step){
+  if(step.clue)addClue(step.clue);
+  const wrap=el('div','story');wrap.innerHTML=scene(step.bg);
+  const box=el('div','dialog');const p=el('p');const nx=el('span','next','Devam ▸');
+  box.append(p,nx);wrap.append(box);stage.append(wrap);
+  let li=0,timer=null,typing=false;
+  const stop=()=>{clearInterval(timer);timer=null;};
+  const type=()=>{
+    const text=step.lines[li];let n=0;typing=true;nx.style.visibility='hidden';p.textContent='';stop();
+    timer=setInterval(()=>{n+=2;p.textContent=text.slice(0,n);if(n>=text.length){stop();typing=false;nx.style.visibility='visible';}},26);
+  };
+  wrap.addEventListener('click',()=>{
+    sfx('tap');
+    if(typing){stop();p.textContent=step.lines[li];typing=false;nx.style.visibility='visible';return;}
+    li++;
+    if(li>=step.lines.length){advance();}else type();
+  });
+  cleanup=stop;type();
+}
+
+function showPuzzle(step){
+  const def=PUZ[step.id];
+  const pz=el('div','pz');
+  const side=el('div','side');
+  const hintsBox=el('div','hints');
+  const hb=el('button','btn','İpucu al');
+  let hi=0;
+  hb.addEventListener('click',()=>{
+    if(hi>=def.hints.length)return;
+    sfx('ok');hintsBox.append(el('div','hint',def.hints[hi]));hi++;
+    hb.textContent=hi>=def.hints.length?'İpucu kalmadı':`İpucu al (${hi}/${def.hints.length})`;
+    if(hi>=def.hints.length)hb.disabled=true;
+  });
+  const res=el('div','result',def.result);
+  const nxt=el('button','btn main big','Devam ▸');nxt.style.display='none';nxt.addEventListener('click',()=>{sfx('tap');advance();});
+  side.append(el('h2','',def.title),el('p','',def.info),hb,hintsBox,res,nxt);
+  const bw=el('div','bwrap');const board=el('div','board');bw.append(board);
+  pz.append(side,bw);stage.append(pz);
+  const finish=()=>{
+    sfx('win');addClue(def.clue);
+    hb.style.display='none';
+    setTimeout(()=>{res.classList.add('show');nxt.style.display='';side.scrollTop=side.scrollHeight;},650);
+  };
+  cleanup=def.build(board,finish);
+}
+
+function showEnd(){
+  const wrap=el('div','story end');wrap.innerHTML=scene({lit:1});
+  const box=el('div','dialog');
+  box.innerHTML='<p><b style="color:var(--amber);letter-spacing:.14em">BÖLÜM 1 SONU</b><br>Fenerin altındaki kapağın ardında ne var? Selim hâlâ hayatta mı? Hikaye devam edecek.</p>';
+  const row=el('div','acts');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:8px';
+  const j=el('button','btn','Defteri aç');j.addEventListener('click',openJournal);
+  const r=el('button','btn main','Baştan oyna');r.addEventListener('click',()=>{if(confirm('İlerleme silinip oyun baştan başlayacak. Emin misin?'))restart();});
+  row.append(j,r);box.append(row);wrap.append(box);stage.append(wrap);sfx('win');
+}
+
+function showTitle(){
+  clear();setChap('');
+  const saved=load();
+  const wrap=el('div','title');wrap.innerHTML=scene({lit:1});
+  const h=el('div','');h.style.cssText='position:relative;display:flex;flex-direction:column;align-items:center;gap:8px';
+  h.innerHTML='<div class="sub">Gizem bulmaca oyunu</div><h1>PUZZ</h1><div class="sub" style="color:var(--ink);letter-spacing:.2em">Sönük Fener</div>';
+  const row=el('div','row');
+  const hasSave=saved&&saved.i>0;
+  if(hasSave){
+    const c=el('button','btn main big','Devam et');c.addEventListener('click',()=>{sfx('ok');G=saved;render();});
+    const n=el('button','btn big','Yeni oyun');n.addEventListener('click',()=>{if(confirm('Kayıtlı ilerleme silinecek. Emin misin?'))restart();});
+    row.append(c,n);
+  }else{
+    const s=el('button','btn main big','Başla');s.addEventListener('click',()=>{sfx('ok');restart();});row.append(s);
+  }
+  h.append(row);
+  h.append(el('div','small','Telefonu yatay tut. Parçalara, çarklara ve boru hatlarına dokun.'));
+  wrap.append(h);stage.append(wrap);
+}
+
+function restart(){G={i:0,journal:[],chap:''};save();closeModal();render();}
+
+/* ---------- modal ---------- */
+function openModal(html){modal.innerHTML='<div class="card">'+html+'</div>';modal.classList.add('show');}
+function closeModal(){modal.classList.remove('show');modal.innerHTML='';}
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+function openJournal(){
+  sfx('tap');
+  let h='<h3>Defter</h3>';
+  if(!G.journal.length)h+='<div class="it">Henüz not yok. Buldukların burada birikir.</div>';
+  G.journal.forEach(j=>{h+=`<div class="it"><b>${j.title.toUpperCase()}</b>${j.text}</div>`;});
+  h+='<div class="acts"><button class="btn main" id="cl">Kapat</button></div>';
+  openModal(h);$('#cl').addEventListener('click',closeModal);
+}
+function openMenu(){
+  sfx('tap');
+  openModal('<h3>Menü</h3><div class="acts" style="justify-content:flex-start"><button class="btn" id="m1">Ana ekran</button><button class="btn" id="m2">Baştan başla</button><button class="btn main" id="cl">Kapat</button></div>');
+  $('#cl').addEventListener('click',closeModal);
+  $('#m1').addEventListener('click',()=>{closeModal();showTitle();});
+  $('#m2').addEventListener('click',()=>{if(confirm('İlerleme silinip oyun baştan başlayacak. Emin misin?'))restart();});
+}
+$('#bJ').addEventListener('click',openJournal);
+$('#bM').addEventListener('click',openMenu);
+$('#bS').addEventListener('click',()=>{muted=!muted;$('#bS').textContent=muted?'Ses: kapalı':'Ses: açık';sfx('tap');});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+showTitle();
+</script>
+</body>
+</html>
