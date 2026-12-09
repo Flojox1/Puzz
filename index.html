@@ -134,6 +134,46 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card .it{border-top:1px solid var(--line);padding:8px 0;font-family:var(--serif);font-size:14.5px;line-height:1.5}
 .card .it b{display:block;font-family:var(--sans);font-size:12px;color:var(--teal);letter-spacing:.06em;margin-bottom:2px}
 .card .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+
+/* ---- yürüyen karakter dünyası ---- */
+.world{position:absolute;inset:0;overflow:hidden;background:#05080f}
+.ly{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.ly svg{display:block}
+.shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(2,4,9,.55) 100%)}
+.charw{position:absolute;width:60px;height:80px;z-index:1}
+.charw svg{overflow:visible;display:block}
+.charw .flip{transform-box:view-box;transform-origin:31px 40px}
+.charw.left .flip{transform:scaleX(-1)}
+.charw .leg,.charw .arm{transform-box:fill-box;transform-origin:50% 0}
+.charw.walk .leg.a{animation:lg .42s ease-in-out infinite alternate}
+.charw.walk .leg.b{animation:lg .42s ease-in-out infinite alternate-reverse}
+.charw.walk .arm{animation:lg .42s ease-in-out infinite alternate-reverse}
+.charw.walk .body{animation:bob .21s ease-in-out infinite alternate}
+@keyframes lg{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}
+@keyframes bob{to{transform:translateY(-2px)}}
+.mk{position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:transparent;border:0;padding:0;
+  display:flex;align-items:center;justify-content:center;z-index:2}
+.mk i{font-style:normal;width:26px;height:26px;border-radius:50%;background:rgba(242,179,76,.92);color:#1b1305;font-weight:800;font-size:15px;
+  display:flex;align-items:center;justify-content:center;animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(242,179,76,.55)}70%,100%{box-shadow:0 0 0 13px rgba(242,179,76,0)}}
+.mk .lb{position:absolute;bottom:42px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(10,16,30,.92);border:1px solid var(--line);
+  border-radius:6px;padding:3px 9px;font-size:12px;color:var(--ink);opacity:0;transition:opacity .2s;pointer-events:none}
+.mk.near .lb{opacity:1}
+.mk.near i{background:#fff6dc}
+#ctl{position:absolute;inset:0;z-index:3;pointer-events:none}
+.dp{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:14px;display:flex;gap:14px;pointer-events:auto}
+.dp button{width:74px;height:74px;border-radius:50%;background:rgba(18,28,48,.74);border:2px solid #4a5f86;font-size:26px;color:var(--ink);
+  touch-action:none;-webkit-user-select:none;user-select:none}
+.dp button.down{background:var(--amber);color:#1b1305;border-color:var(--amber)}
+.btn.act-b{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:16px;pointer-events:auto;min-width:150px;max-width:46%;min-height:58px;
+  border-radius:30px;font-size:15px;font-weight:700;background:var(--amber);color:#1b1305;border-color:var(--amber)}
+.btn.act-b.idle{background:rgba(18,28,48,.78);color:var(--muted);border-color:var(--line);font-weight:500}
+.fade{position:absolute;inset:0;background:#05080f;opacity:0;pointer-events:none;transition:opacity .32s;z-index:9}
+.fade.on{opacity:1;pointer-events:auto}
+.dim{position:absolute;inset:0;z-index:6}
+.dialog{z-index:7}
+.overlay{z-index:8}
+.side .btn{align-self:flex-start}
 </style>
 </head>
 <body>
@@ -249,15 +289,15 @@ function sfx(k){
 }
 
 /* ---------- state ---------- */
-const KEY='puzz-sonuk-fener-v1';
-let G={i:0,journal:[],chap:''};
+const KEY='puzz-sonuk-fener-v2';
+let G={scene:1,x:120,f:{},journal:[]};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(G));}catch(e){}};
-const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v.i==='number'&&Array.isArray(v.journal))return v;}catch(e){}return null;};
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v.scene==='number'&&v.f&&Array.isArray(v.journal))return v;}catch(e){}return null;};
 function addClue(c){
   if(!c||G.journal.some(j=>j.title===c.title))return;
   G.journal.push(c);save();
 }
-function setChap(t){G.chap=t||G.chap;$('#chapt').textContent=G.chap?G.chap:'';}
+function setChap(t){$('#chapt').textContent=t||'';}
 
 /* ---------- scene art ---------- */
 function scene(o){
@@ -468,76 +508,340 @@ const PUZ={
   }
 };
 
-/* ---------- story ---------- */
-const STEPS=[
-  {t:'story',chap:'Bölüm 1 · Sönük Fener',bg:{},lines:[
-    'Kızıladası. Kasım, sabaha karşı. Tekne seni iskelede bırakıp geri bakmadan uzaklaştı.',
-    'Otuz yıl önce, büyük fırtına gecesi, fener bekçisi Selim Kandemir ortadan kayboldu. Fener o geceden beri karanlıktı.',
-    'Dün gece ışık yeniden yandı. Kıyıdaki balıkçılar yemin ediyor: adada kimse yoktu.',
-    'Cebinde tek bir not var: “Gel. Kardeşim hâlâ burada.” İmza yok.',
-    'Bekçi kulübesinin kapısı aralık. İçeride, masanın üstünde yırtılmış bir fotoğraf duruyor.'
-  ],clue:{title:'Gizemli not',text:'“Gel. Kardeşim hâlâ burada.” İmzasız. Bekçi Selim Kandemir otuz yıl önce fırtınada kayboldu.'}},
-  {t:'puzzle',id:'photo',chap:'Bölüm 1 · Yırtık Fotoğraf'},
-  {t:'story',bg:{},lines:[
-    'Fotoğraf tamamlandı: fenerin önünde dört kişi. Biri geri dönmüş, üçü dönmemiş gibi duruyorlar.',
-    'Arkasındaki notlar bir şeye işaret ediyor. Kulübenin ardında, fener kulesinin demir kapısı kilitli.'
-  ]},
-  {t:'puzzle',id:'lock',chap:'Bölüm 1 · Demir Kapı'},
-  {t:'story',bg:{inside:1},lines:[
-    'Yüz yirmi basamak. Her biri otuz yıllık toz ve tuz kokuyor.',
-    'Tepedeki lamba odasında dev mercek duruyor, ama devreler yanmış. Kablolar kopuk, bağlantılar birbirine karışmış.'
-  ]},
-  {t:'puzzle',id:'pipes',chap:'Bölüm 1 · Karanlık Devre'},
-  {t:'story',bg:{lit:1},lines:[
-    'Işık adayı ve denizi süpürüyor. Kıyıdan bakan biri, fenerin otuz yıl sonra ikinci kez yandığını görecek.',
-    'Duvarda, ışığın değdiği yerde, parlak boyayla yazılmış bir mektup. Harfler anlamsız dizilmiş.'
-  ]},
-  {t:'puzzle',id:'cipher',chap:'Bölüm 1 · Işığın Mektubu'},
-  {t:'story',bg:{lit:1},lines:[
-    'Kemal. Fotoğrafta geri dönen tek kişi. Otuz yıldır herkese Selim\'in denize düştüğünü anlatan adam.',
-    'Kulenin tabanında, eski bir demir kapak görüyorsun. Altından boğuk bir ses geliyor.',
-    'Biri, fenerin ışığına mors ile karşılık veriyor.'
-  ]},
-  {t:'end'}
-];
+/* ---------- world ---------- */
+const VH=360, GY=312, SPEED=135, R=56;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let world=null, busy=0, auto=null, face='right', nearH=null, cam=0, lastT=0, curHS=[];
+const keys={l:false,r:false};
+const seedRand=seed=>{let s=seed;return()=>{s=(s*9301+49297)%233280;return s/233280;};};
 
-/* ---------- engine ---------- */
-function clear(){if(cleanup){try{cleanup();}catch(e){}cleanup=null;}stage.innerHTML='';}
-function advance(){G.i++;save();render();}
-
-function render(){
-  clear();
-  const step=STEPS[G.i];
-  if(!step){G.i=STEPS.length-1;return render();}
-  if(step.chap)setChap(step.chap);else setChap();
-  if(step.t==='story')showStory(step);
-  else if(step.t==='puzzle')showPuzzle(step);
-  else showEnd();
+function farSVG(W,lit){
+  const r=seedRand(11);let stars='';
+  for(let i=0;i<Math.round(W/16);i++)stars+=`<circle cx="${(r()*W).toFixed(0)}" cy="${(r()*210).toFixed(0)}" r="${(.5+r()*1.2).toFixed(1)}" fill="#cfd8ee" opacity="${(.25+r()*.6).toFixed(2)}"/>`;
+  let waves='';
+  for(let k=0;k<3;k++){let d=`M0 ${272+k*26}`;for(let x=0;x<W;x+=80)d+='q20 -7 40 0t40 0';waves+=`<path d="${d}" fill="none" stroke="#2d4a78" stroke-width="2" opacity=".5"/>`;}
+  const lx=Math.round(W*.8);
+  return `<svg width="${W}" height="${VH}" viewBox="0 0 ${W} ${VH}">
+  <defs>
+    <linearGradient id="fsk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04070f"/><stop offset="1" stop-color="#16294b"/></linearGradient>
+    <linearGradient id="fsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10213d"/><stop offset="1" stop-color="#070d19"/></linearGradient>
+    <radialGradient id="fgl"><stop offset="0" stop-color="#ffd27a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fbl" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fbr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="${W}" height="${VH}" fill="url(#fsk)"/>${stars}
+  <circle cx="${Math.round(W*.16)}" cy="72" r="26" fill="#e9eaf2" opacity=".85"/><circle cx="${Math.round(W*.16)+12}" cy="66" r="25" fill="#08101f"/>
+  <rect y="258" width="${W}" height="102" fill="url(#fsea)"/>${waves}
+  ${lit?`<polygon class="beam" points="${lx},182 ${lx-440},140 ${lx-440},232" fill="url(#fbl)"/><polygon class="beam r" points="${lx},182 ${lx+440},140 ${lx+440},232" fill="url(#fbr)"/><circle cx="${lx}" cy="186" r="46" fill="url(#fgl)"/>`:''}
+  <ellipse cx="${lx}" cy="262" rx="76" ry="12" fill="#050912"/>
+  <path d="M${lx-9} 262L${lx-5} 190h10l4 72z" fill="#1a2440"/>
+  <rect x="${lx-6}" y="180" width="12" height="10" fill="${lit?'#ffd987':'#0f1627'}"/>
+  <path d="M${lx-8} 180l8-13 8 13z" fill="#0f1627"/>
+  </svg>`;
 }
 
-function showStory(step){
-  if(step.clue)addClue(step.clue);
-  const wrap=el('div','story');wrap.innerHTML=scene(step.bg);
+function brickDefs(id){
+  return `<pattern id="${id}" width="48" height="24" patternUnits="userSpaceOnUse"><rect width="48" height="24" fill="#131c2f"/><path d="M0 0H48M0 12H48M24 0V12M0 12V24M48 12V24" stroke="#0c1424" stroke-width="2" fill="none"/></pattern>`;
+}
+
+function near1(W,f){
+  let posts='',planks='',fence='';
+  for(let x=18;x<300;x+=48)posts+=`<rect x="${x}" y="318" width="8" height="42" fill="#2a1f16"/>`;
+  for(let x=0;x<300;x+=22)planks+=`<rect x="${x}" y="312" width="2" height="9" fill="#241a12"/>`;
+  for(let x=790;x<=1130;x+=42)fence+=`<rect x="${x}" y="276" width="6" height="38" fill="#1b2438"/>`;
+  const open=!!f.lock;
+  const arch='M1505 314V254a35 35 0 0 1 70 0V314Z';
+  const door=open
+    ? `<path d="${arch}" fill="#04070e"/><path d="${arch}" fill="#9fb6e0" opacity=".08"/><path d="M1505 314V254a35 35 0 0 1 14 -28L1478 244V322Z" fill="#2a2f3c" stroke="#151a28" stroke-width="2"/>`
+    : `<path d="${arch}" fill="#3a404f" stroke="#151a28" stroke-width="3"/><path d="M1540 219V314M1505 262H1575" stroke="#2a2f3c" stroke-width="3"/><circle cx="1517" cy="238" r="2.5" fill="#6d7488"/><circle cx="1563" cy="238" r="2.5" fill="#6d7488"/><rect x="1546" y="272" width="22" height="36" rx="5" fill="#1a1f2c" stroke="#8a91a6" stroke-width="2"/><circle cx="1557" cy="284" r="3" fill="#c9a24c"/><circle cx="1557" cy="294" r="3" fill="#c9a24c"/>`;
+  return `<svg width="${W}" height="${VH}" viewBox="0 0 ${W} ${VH}">
+  <defs>
+    <radialGradient id="n1g"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".7"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="n1t" x1="0" x2="1"><stop offset="0" stop-color="#18213a"/><stop offset=".55" stop-color="#2a3860"/><stop offset="1" stop-color="#121a2e"/></linearGradient>
+    <clipPath id="n1c"><path d="M1350 316L1400 -10H1680L1730 316Z"/></clipPath>
+  </defs>
+  <rect x="0" y="322" width="304" height="38" fill="#08142a"/>
+  <path d="M300 318L${W} 314V360H300Z" fill="#0a1220"/>
+  <rect x="300" y="312" width="${W-300}" height="7" fill="#111d31"/>
+  <rect x="0" y="312" width="306" height="9" fill="#3b2c20"/>${planks}${posts}
+  <rect x="380" y="205" width="340" height="108" fill="#161f34"/>
+  <path d="M362 208L550 148L738 208Z" fill="#0d1426"/><rect x="652" y="160" width="22" height="40" fill="#0d1426"/>
+  <path d="M380 235H720M380 265H720M380 295H720" stroke="#0f182a" stroke-width="2"/>
+  <rect x="410" y="240" width="46" height="73" fill="#2a1f1a"/><circle cx="446" cy="278" r="2.5" fill="#c9a24c"/>
+  <ellipse cx="659" cy="256" rx="96" ry="64" fill="url(#n1g)"/>
+  <rect x="628" y="232" width="62" height="46" fill="#ffcf7a" opacity=".9"/><path d="M659 232V278M628 255H690" stroke="#161f34" stroke-width="3"/>
+  <g><rect x="506" y="286" width="78" height="6" fill="#4a3624"/><rect x="512" y="292" width="5" height="20" fill="#3a2a1b"/><rect x="573" y="292" width="5" height="20" fill="#3a2a1b"/>
+  ${f.photo?'<rect x="528" y="268" width="26" height="18" fill="#cdb48c" stroke="#3a2a1b" stroke-width="2"/>':'<ellipse cx="543" cy="282" rx="34" ry="14" fill="url(#n1g)"/><path d="M530 285l8-8 7 3 9-6 3 10z" fill="#e8dcc0"/>'}</g>
+  ${fence}<path d="M786 290H1134M786 304H1134" stroke="#1b2438" stroke-width="4"/>
+  <g fill="#2a2018"><rect x="1190" y="278" width="40" height="36" rx="6"/><rect x="1236" y="288" width="34" height="26" rx="5"/></g>
+  <path d="M1190 290h40M1190 302h40" stroke="#0e0a07" stroke-width="2"/>
+  <path d="M1350 316L1400 -10H1680L1730 316Z" fill="url(#n1t)"/>
+  <g clip-path="url(#n1c)"><rect x="1300" y="30" width="460" height="46" fill="#5a2128" opacity=".85"/><rect x="1300" y="130" width="460" height="46" fill="#5a2128" opacity=".85"/></g>
+  <rect x="1340" y="298" width="400" height="18" fill="#0f1626"/>
+  ${door}
+  <ellipse cx="60" cy="356" rx="60" ry="8" fill="#050912"/><ellipse cx="1000" cy="358" rx="90" ry="8" fill="#050912"/>
+  </svg>`;
+}
+
+function near2(W,f){
+  let steps='',rail='';
+  for(let i=0;i<13;i++)steps+=`<path d="M${1000+i*24} ${GY-i*26}h24v${i*26+48}h-24z" fill="${i%2?'#1c2539':'#182033'}"/><rect x="${1000+i*24}" y="${GY-i*26}" width="24" height="3" fill="#2b3a59"/>`;
+  rail=`<path d="M1000 ${GY-30}L1312 ${GY-30-12*26}" stroke="#3a4a6c" stroke-width="3"/>`;
+  const hatch=f.cipher
+    ? `<ellipse cx="345" cy="326" rx="86" ry="18" fill="#6fd0ff" class="beam" opacity="0"/><path d="M290 318H400L414 336H276Z" fill="#2b2018" stroke="#5a4430" stroke-width="3"/><path d="M296 322H394M290 328H402" stroke="#3a2c20" stroke-width="2"/><ellipse cx="345" cy="328" rx="12" ry="4" fill="none" stroke="#8a7550" stroke-width="3"/>`
+    : '';
+  let wins='';
+  [260,640,1180].forEach(x=>{
+    wins+=`<path d="M${x-30} 190V120a30 30 0 0 1 60 0V190Z" fill="#1b3358" stroke="#2a3a5a" stroke-width="4"/><path d="M${x} 90V190M${x-30} 150H${x+30}" stroke="#2a3a5a" stroke-width="3"/><path d="M${x-30} 190L${x-100} 312H${x+100}L${x+30} 190Z" fill="#9fb6e0" opacity=".05"/>`;
+  });
+  return `<svg width="${W}" height="${VH}" viewBox="0 0 ${W} ${VH}">
+  <defs>${brickDefs('n2b')}</defs>
+  <rect width="${W}" height="${GY}" fill="url(#n2b)"/>${wins}
+  <rect y="${GY}" width="${W}" height="48" fill="#0a0f1c"/><rect y="${GY}" width="${W}" height="4" fill="#1c2a45"/>
+  <path d="M0 336H${W}" stroke="#101a2e" stroke-width="2"/>
+  <path d="M60 ${GY}V236a35 35 0 0 1 70 0V${GY}Z" fill="#0c1730" stroke="#2a3a5a" stroke-width="4"/><path d="M60 ${GY}V236a35 35 0 0 1 70 0V${GY}Z" fill="#9fb6e0" opacity=".07"/>
+  ${steps}${rail}
+  <g><rect x="690" y="270" width="60" height="42" fill="#2b2118" stroke="#3a2c20" stroke-width="2"/><rect x="738" y="286" width="46" height="26" fill="#241b13" stroke="#3a2c20" stroke-width="2"/><path d="M690 290H750" stroke="#3a2c20" stroke-width="2"/></g>
+  ${hatch}
+  </svg>`;
+}
+
+function near3(W,f){
+  const lit=!!f.pipes;
+  const win=[[60,230],[560,720],[1000,1160]];
+  const hole=win.map(([a,b])=>`M${a} 70V232H${b}V70Z`).join('');
+  const frames=win.map(([a,b])=>`<rect x="${a}" y="70" width="${b-a}" height="162" fill="none" stroke="#2a3a5a" stroke-width="6"/><path d="M${(a+b)/2} 70V232M${a} 150H${b}" stroke="#2a3a5a" stroke-width="3"/>`).join('');
+  const r=seedRand(5);let marks='';
+  for(let row=0;row<4;row++){let x=1262;for(let k=0;k<3;k++){const w=14+Math.floor(r()*30);marks+=`<rect x="${x}" y="${150+row*28}" width="${w}" height="7" rx="3" fill="${f.cipher?'#f2b34c':'#4fb3a9'}"/>`;x+=w+10;}}
+  return `<svg width="${W}" height="${VH}" viewBox="0 0 ${W} ${VH}">
+  <defs>${brickDefs('n3b')}
+    <radialGradient id="n3g"><stop offset="0" stop-color="#ffd27a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="n3l" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".5"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient>
+    <linearGradient id="n3r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".5"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path d="M0 0H${W}V${GY}H0Z${hole}" fill="url(#n3b)" fill-rule="evenodd"/>${frames}
+  <rect y="${GY}" width="${W}" height="48" fill="#0a0f1c"/><rect y="${GY}" width="${W}" height="4" fill="#1c2a45"/>
+  <path d="M0 336H${W}" stroke="#101a2e" stroke-width="2"/>
+  <rect x="62" y="${GY-6}" width="72" height="6" fill="#2b3a59"/><path d="M66 ${GY-6}V${GY-46}M130 ${GY-6}V${GY-46}M66 ${GY-46}H130" stroke="#3a4a6c" stroke-width="3" fill="none"/>
+  <path d="M370 0V215M400 0V215M440 0V215" stroke="#1c2438" stroke-width="3"/>
+  <rect x="352" y="214" width="106" height="98" rx="4" fill="#1f2638" stroke="#3a4a6c" stroke-width="3"/>
+  <rect x="366" y="228" width="50" height="30" fill="#0a0f1c" stroke="#2b3a59" stroke-width="2"/>
+  <circle cx="436" cy="238" r="6" fill="${lit?'#59d98e':'#d9534f'}"/>
+  <path d="M368 280H444M368 294H410" stroke="#3a4a6c" stroke-width="3"/>
+  <rect x="800" y="262" width="60" height="50" fill="#1f2638" stroke="#3a4a6c" stroke-width="3"/>
+  ${lit?'<circle cx="830" cy="196" r="190" fill="url(#n3g)"/>':''}
+  <ellipse cx="830" cy="196" rx="46" ry="66" fill="${lit?'#ffd987':'#2a3350'}" stroke="#3a4a6c" stroke-width="4"/>
+  <path d="M790 196H870M796 160H864M796 232H864" stroke="${lit?'#c88f2a':'#3a4a6c'}" stroke-width="3"/>
+  <rect x="808" y="124" width="44" height="8" fill="#3a4a6c"/>
+  ${lit?`<polygon class="beam" points="830,196 0,110 0,282" fill="url(#n3l)"/><polygon class="beam r" points="830,196 ${W},110 ${W},282" fill="url(#n3r)"/>`:''}
+  <rect x="1236" y="130" width="190" height="182" fill="#101828" stroke="#24344f" stroke-width="3"/>${lit?marks:''}
+  </svg>`;
+}
+
+function say2(lines,cb){say(lines,cb);}
+function msg(t){say([t]);}
+
+function hs1(f){return [
+  {id:'iskele',x:150,icon:'!',label:'İskele',act:()=>msg('Tekne gözden kayboldu. Sabaha kadar adadan çıkış yok.')},
+  {id:'masa',x:545,icon:'!',label:f.photo?'Masa':'Masadaki fotoğraf',act:()=>{
+    if(f.photo){msg('Fotoğraf tamamlanmış. Arkasındaki notlar Defter\'de duruyor.');return;}
+    openPuzzle('photo',()=>{f.photo=1;save();refresh();say([
+      'Fotoğraf tamamlandı: fenerin önünde dört kişi. Biri geri dönmüş, üçü dönmemiş gibi duruyorlar.',
+      'Arkasındaki notlar Defter\'e eklendi. Fener kulesinin demir kapısındaki kilit buna bağlı olabilir.'
+    ]);});
+  }},
+  {id:'kapi',x:1540,icon:f.lock?'→':'!',label:f.lock?'Kuleye gir':'Demir kapı',act:()=>{
+    if(f.lock){goScene(2,120);return;}
+    if(!f.photo){msg('Kapıda dört haneli bir kombinasyon kilidi var. Elinde hiçbir ipucu yok. Önce etrafa bak.');return;}
+    openPuzzle('lock',()=>{f.lock=1;save();refresh();say([
+      'Mandal çözüldü. Demir kapı gıcırdayarak aralanıyor.',
+      'İçeriden soğuk, tuzlu bir hava çıkıyor.'
+    ]);});
+  }}
+];}
+function hs2(f){const a=[
+  {id:'cik',x:95,icon:'←',label:'Dışarı çık',act:()=>goScene(1,1500)},
+  {id:'sandik',x:725,icon:'!',label:'Eski sandık',act:()=>msg('Yalnızca tuz, toz ve paslı bir halat. Burada kimse yok gibi.')},
+  {id:'merdiven',x:1030,icon:'↑',label:'Merdiven',act:()=>goScene(3,120)}
+];
+ if(f.cipher)a.splice(1,0,{id:'kapak',x:345,icon:'!',label:'Demir kapak',act:()=>showEnd()});
+ return a;}
+function hs3(f){return [
+  {id:'in',x:98,icon:'↓',label:'Merdiven',act:()=>goScene(2,1040)},
+  {id:'pano',x:405,icon:'!',label:'Devre panosu',act:()=>{
+    if(f.pipes){msg('Devre çalışıyor. Lamba yanıyor.');return;}
+    openPuzzle('pipes',()=>{f.pipes=1;save();refresh();say([
+      'Lamba bir inleme ile uyanıyor. Işık adayı ve denizi süpürüyor.',
+      'Duvarda, ışığın değdiği yerde, parlak boyayla yazılmış bir mektup beliriyor.'
+    ]);});
+  }},
+  {id:'mektup',x:1332,icon:'!',label:'Duvardaki yazı',act:()=>{
+    if(!f.pipes){msg('Duvarda bir şeyler var gibi, ama karanlıkta okunmuyor. Işığa ihtiyacın var.');return;}
+    if(f.cipher){msg('“Kemal yalan söyledi. Ben hiç ayrılmadım. Fenerin altında bekliyorum.”');return;}
+    openPuzzle('cipher',()=>{f.cipher=1;save();refresh();say([
+      'Kemal. Fotoğrafta geri dönen tek kişi. Otuz yıldır herkese Selim\'in denize düştüğünü anlatan adam.',
+      'Fenerin altında... Kule tabanına, aşağıya in ve ara.'
+    ]);});
+  }}
+];}
+const SCENES={
+  1:{name:'Kıyı',W:1800,far:true,near:near1,hs:hs1},
+  2:{name:'Kule tabanı',W:1500,far:false,near:near2,hs:hs2},
+  3:{name:'Lamba odası',W:1500,far:true,near:near3,hs:hs3}
+};
+
+const CHAR=`<svg class="char" width="60" height="80" viewBox="0 0 60 80">
+ <defs><linearGradient id="chg" x1="0" x2="1"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".28"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></linearGradient></defs>
+ <g class="flip">
+  <polygon points="38,44 150,18 150,70" fill="url(#chg)"/>
+  <g class="legs"><rect class="leg a" x="22" y="54" width="9" height="23" rx="4" fill="#1b2232"/><rect class="leg b" x="30" y="54" width="9" height="23" rx="4" fill="#232b3d"/></g>
+  <g class="body">
+   <path d="M17 34q13-7 26 0l4 26H13z" fill="#7a5a34"/>
+   <path d="M22 33q8 5 16 0v5q-8 5-16 0z" fill="#f2b34c"/>
+   <circle cx="31" cy="22" r="9" fill="#e0b890"/>
+   <path d="M20 20q11-15 22 0z" fill="#2b2118"/><rect x="16" y="19" width="30" height="3.5" rx="1.7" fill="#2b2118"/>
+   <rect class="arm" x="34" y="36" width="7" height="20" rx="3" fill="#6a4c2a"/><rect x="36" y="53" width="9" height="5" rx="2" fill="#c8cfdc"/>
+  </g>
+ </g></svg>`;
+
+function buildWorld(){
+  clear();
+  const w=el('div','world');
+  w.innerHTML='<div class="ly far"></div><div class="ly near"></div><div class="ly act"></div><div class="shade"></div>';
+  stage.append(w);
+  const ctl=el('div','',null);ctl.id='ctl';
+  ctl.innerHTML='<div class="dp"><button id="kl" aria-label="Sola yürü">◀</button><button id="kr" aria-label="Sağa yürü">▶</button></div><button class="btn act-b idle" id="ka">Etkileşim yok</button>';
+  stage.append(ctl);
+  const fade=el('div','fade');stage.append(fade);
+  world={w,far:$('.far',w),near:$('.near',w),act:$('.act',w),fade,ka:$('#ka',ctl),char:null,sc:null,mk:{}};
+  const hold=(id,k)=>{
+    const b=$('#'+id);
+    const on=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){}keys[k]=true;auto=null;b.classList.add('down');sfx('tap');};
+    const off=()=>{keys[k]=false;b.classList.remove('down');};
+    b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
+    b.addEventListener('contextmenu',e=>e.preventDefault());
+  };
+  hold('kl','l');hold('kr','r');
+  world.ka.addEventListener('click',()=>{if(!busy&&nearH){sfx('ok');nearH.act();}});
+}
+
+function loadScene(id){
+  const sc=SCENES[id];world.sc=sc;G.scene=id;
+  setChap(sc.name);
+  world.far.innerHTML=sc.far?farSVG(sc.W,!!G.f.pipes):'';
+  world.far.style.display=sc.far?'':'none';
+  world.mk={};
+  refresh();
+  cam=clamp(G.x-200,0,Math.max(0,sc.W-800));
+}
+function refresh(){
+  const sc=world.sc,f=G.f;
+  if(sc.far)world.far.innerHTML=farSVG(sc.W,!!f.pipes);
+  world.near.innerHTML=sc.near(sc.W,f);
+  world.act.innerHTML='';
+  const cw=el('div','charw',CHAR);world.act.append(cw);world.char=cw;
+  curHS=sc.hs(f);world.mk={};
+  curHS.forEach(h=>{
+    const m=el('button','mk','<span class="lb"></span><i></i>');
+    m.style.left=h.x+'px';
+    $('i',m).textContent=h.icon;$('.lb',m).textContent=h.label;
+    m.addEventListener('click',()=>{
+      if(busy)return;
+      if(Math.abs(G.x-h.x)<=R){sfx('ok');h.act();}
+      else{auto={x:h.x,then:()=>{sfx('ok');h.act();}};}
+    });
+    world.act.append(m);world.mk[h.id]=m;
+  });
+}
+
+function goScene(id,x){
+  busy++;auto=null;sfx('ok');
+  world.fade.classList.add('on');
+  setTimeout(()=>{
+    G.x=x;face=id===2&&x<200?'right':face;
+    loadScene(id);save();
+    world.fade.classList.remove('on');
+    setTimeout(()=>{busy--;enterHook(id);},320);
+  },340);
+}
+function enterHook(id){
+  const f=G.f;
+  if(id===2&&!f.seen2){f.seen2=1;save();say(['Fener kulesinin tabanı. Taş duvarlar, tuz kokusu. Sağda yukarı çıkan bir merdiven var.']);}
+  if(id===3&&!f.seen3){f.seen3=1;save();say(['Yüz yirmi basamak. Her biri otuz yıllık toz ve tuz kokuyor.','Tepede dev bir mercek, soldaki panoda ise yanmış devreler. Kablolar kopuk ve karışmış.']);}
+}
+
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,((t-lastT)/1000)||0);lastT=t;
+  if(!world||!world.sc)return;
+  const sc=world.sc;
+  const s=stage.clientHeight/VH, viewW=stage.clientWidth/s;
+  let dir=(keys.r?1:0)-(keys.l?1:0);
+  if(busy){dir=0;}
+  else if(!dir&&auto){
+    const d=auto.x-G.x;
+    if(Math.abs(d)<=4){const a=auto;auto=null;a.then();}else dir=Math.sign(d);
+  }
+  if(dir){G.x=clamp(G.x+dir*SPEED*dt,40,sc.W-40);face=dir<0?'left':'right';}
+  world.char.style.left=(G.x-30)+'px';
+  world.char.style.top=(GY-77)+'px';
+  world.char.classList.toggle('walk',!!dir);
+  world.char.classList.toggle('left',face==='left');
+  const target=clamp(G.x-viewW/2+(face==='left'?-40:40),0,Math.max(0,sc.W-viewW));
+  cam+=(target-cam)*Math.min(1,dt*5);
+  const sx=`scale(${s})`;
+  world.near.style.transform=`translate3d(${-cam*s}px,0,0) ${sx}`;
+  world.act.style.transform=`translate3d(${-cam*s}px,0,0) ${sx}`;
+  world.far.style.transform=`translate3d(${-cam*s*.6}px,0,0) ${sx}`;
+  let best=null,bd=1e9;
+  curHS.forEach(h=>{const d=Math.abs(G.x-h.x);if(d<=R&&d<bd){best=h;bd=d;}});
+  if(best!==nearH){
+    nearH=best;
+    curHS.forEach(h=>world.mk[h.id]&&world.mk[h.id].classList.toggle('near',h===nearH));
+    world.ka.textContent=nearH?nearH.label:'Yürü ve incele';
+    world.ka.classList.toggle('idle',!nearH);
+  }
+  curHS.forEach(h=>{const m=world.mk[h.id];if(m){m.style.top=(GY-120)+'px';}});
+}
+requestAnimationFrame(frame);
+
+document.addEventListener('keydown',e=>{
+  if(!world)return;
+  if(e.key==='ArrowLeft'||e.key==='a'){keys.l=true;auto=null;}
+  else if(e.key==='ArrowRight'||e.key==='d'){keys.r=true;auto=null;}
+  else if((e.key===' '||e.key==='Enter'||e.key==='e')&&!busy&&nearH){e.preventDefault();nearH.act();}
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a')keys.l=false;
+  if(e.key==='ArrowRight'||e.key==='d')keys.r=false;
+});
+
+/* ---------- dialog & puzzle overlay ---------- */
+function say(lines,cb){
+  busy++;keys.l=keys.r=false;
+  const dim=el('div','dim');
   const box=el('div','dialog');const p=el('p');const nx=el('span','next','Devam ▸');
-  box.append(p,nx);wrap.append(box);stage.append(wrap);
+  box.append(p,nx);stage.append(dim,box);
   let li=0,timer=null,typing=false;
   const stop=()=>{clearInterval(timer);timer=null;};
   const type=()=>{
-    const text=step.lines[li];let n=0;typing=true;nx.style.visibility='hidden';p.textContent='';stop();
-    timer=setInterval(()=>{n+=2;p.textContent=text.slice(0,n);if(n>=text.length){stop();typing=false;nx.style.visibility='visible';}},26);
+    const text=lines[li];let n=0;typing=true;nx.style.visibility='hidden';p.textContent='';stop();
+    timer=setInterval(()=>{n+=2;p.textContent=text.slice(0,n);if(n>=text.length){stop();typing=false;nx.style.visibility='visible';}},24);
   };
-  wrap.addEventListener('click',()=>{
+  const tap=()=>{
     sfx('tap');
-    if(typing){stop();p.textContent=step.lines[li];typing=false;nx.style.visibility='visible';return;}
+    if(typing){stop();p.textContent=lines[li];typing=false;nx.style.visibility='visible';return;}
     li++;
-    if(li>=step.lines.length){advance();}else type();
-  });
-  cleanup=stop;type();
+    if(li>=lines.length){stop();dim.remove();box.remove();busy--;if(cb)cb();}else type();
+  };
+  dim.addEventListener('click',tap);box.addEventListener('click',tap);
+  type();
 }
 
-function showPuzzle(step){
-  const def=PUZ[step.id];
-  const pz=el('div','pz');
+function openPuzzle(id,onSolved){
+  const def=PUZ[id];
+  busy++;keys.l=keys.r=false;auto=null;
+  const pz=el('div','pz overlay');
   const side=el('div','side');
   const hintsBox=el('div','hints');
   const hb=el('button','btn','İpucu al');
@@ -549,23 +853,49 @@ function showPuzzle(step){
     if(hi>=def.hints.length)hb.disabled=true;
   });
   const res=el('div','result',def.result);
-  const nxt=el('button','btn main big','Devam ▸');nxt.style.display='none';nxt.addEventListener('click',()=>{sfx('tap');advance();});
-  side.append(el('h2','',def.title),el('p','',def.info),hb,hintsBox,res,nxt);
+  const back=el('button','btn','◂ Geri dön');
+  const nxt=el('button','btn main big','Devam ▸');nxt.style.display='none';
+  let cl=null;
+  const close=()=>{if(cl){try{cl();}catch(e){}}pz.remove();busy--;};
+  back.addEventListener('click',()=>{sfx('tap');close();});
+  nxt.addEventListener('click',()=>{sfx('tap');close();onSolved();});
+  side.append(el('h2','',def.title),el('p','',def.info),hb,hintsBox,res,nxt,back);
   const bw=el('div','bwrap');const board=el('div','board');bw.append(board);
   pz.append(side,bw);stage.append(pz);
   const finish=()=>{
     sfx('win');addClue(def.clue);
-    hb.style.display='none';
+    hb.style.display='none';back.style.display='none';
     setTimeout(()=>{res.classList.add('show');nxt.style.display='';side.scrollTop=side.scrollHeight;},650);
   };
-  cleanup=def.build(board,finish);
+  cl=def.build(board,finish);
+}
+
+/* ---------- screens ---------- */
+function clear(){world=null;busy=0;auto=null;nearH=null;curHS=[];keys.l=keys.r=false;stage.innerHTML='';}
+
+function startGame(){
+  buildWorld();
+  loadScene(G.scene||1);
+  if(!G.f.intro){
+    G.f.intro=1;
+    addClue({title:'Gizemli not',text:'“Gel. Kardeşim hâlâ burada.” İmzasız. Bekçi Selim Kandemir otuz yıl önce fırtınada kayboldu.'});
+    save();
+    say([
+      'Kızıladası. Kasım, sabaha karşı. Tekne seni iskelede bırakıp geri bakmadan uzaklaştı.',
+      'Otuz yıl önce, büyük fırtına gecesi, fener bekçisi Selim Kandemir ortadan kayboldu. Fener o geceden beri karanlıktı.',
+      'Dün gece ışık yeniden yandı. Kıyıdaki balıkçılar yemin ediyor: adada kimse yoktu.',
+      'Cebinde tek bir not var: “Gel. Kardeşim hâlâ burada.” İmza yok.',
+      'Yürümek için ◀ ▶ tuşlarını basılı tut. Parlayan işaretlere dokunursan oraya yürürsün. Önce bekçi kulübesine bak.'
+    ]);
+  }
 }
 
 function showEnd(){
+  clear();setChap('Bölüm 1 sonu');
   const wrap=el('div','story end');wrap.innerHTML=scene({lit:1});
   const box=el('div','dialog');
-  box.innerHTML='<p><b style="color:var(--amber);letter-spacing:.14em">BÖLÜM 1 SONU</b><br>Fenerin altındaki kapağın ardında ne var? Selim hâlâ hayatta mı? Hikaye devam edecek.</p>';
-  const row=el('div','acts');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:8px';
+  box.innerHTML='<p><b style="color:var(--amber);letter-spacing:.14em">BÖLÜM 1 SONU</b><br>Kapağın altından boğuk bir ses geliyor: biri, fenerin ışığına mors ile karşılık veriyor. Selim hâlâ hayatta mı? Hikaye devam edecek.</p>';
+  const row=el('div','');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:8px';
   const j=el('button','btn','Defteri aç');j.addEventListener('click',openJournal);
   const r=el('button','btn main','Baştan oyna');r.addEventListener('click',()=>ask('İlerleme silinip oyun baştan başlayacak.',restart));
   row.append(j,r);box.append(row);wrap.append(box);stage.append(wrap);sfx('win');
@@ -578,20 +908,19 @@ function showTitle(){
   const h=el('div','');h.style.cssText='position:relative;display:flex;flex-direction:column;align-items:center;gap:8px';
   h.innerHTML='<div class="sub">Gizem bulmaca oyunu</div><h1>PUZZ</h1><div class="sub" style="color:var(--ink);letter-spacing:.2em">Sönük Fener</div>';
   const row=el('div','row');
-  const hasSave=saved&&saved.i>0;
-  if(hasSave){
-    const c=el('button','btn main big','Devam et');c.addEventListener('click',()=>{sfx('ok');G=saved;render();});
+  if(saved&&(saved.f.intro)){
+    const c=el('button','btn main big','Devam et');c.addEventListener('click',()=>{sfx('ok');G=saved;startGame();});
     const n=el('button','btn big','Yeni oyun');n.addEventListener('click',()=>ask('Kayıtlı ilerleme silinecek.',restart));
     row.append(c,n);
   }else{
     const s=el('button','btn main big','Başla');s.addEventListener('click',()=>{sfx('ok');restart();});row.append(s);
   }
   h.append(row);
-  h.append(el('div','small','Telefonu yatay tut. Parçalara, çarklara ve boru hatlarına dokun.'));
+  h.append(el('div','small','Telefonu yatay tut. ◀ ▶ ile yürü, parlayan işaretlere dokun.'));
   wrap.append(h);stage.append(wrap);
 }
 
-function restart(){G={i:0,journal:[],chap:''};save();closeModal();render();}
+function restart(){G={scene:1,x:250,f:{},journal:[]};save();closeModal();startGame();}
 
 /* ---------- modal ---------- */
 function openModal(html){modal.innerHTML='<div class="card">'+html+'</div>';modal.classList.add('show');}
